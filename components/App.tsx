@@ -16,7 +16,7 @@ type View = "all" | "favorite" | "none" | "suggest" | `c:${string}`;
 type Sort = "updated" | "used" | "title";
 const PAGE = 100;
 
-export default function App({ email }: { email: string }) {
+export default function App({ email, hasPassword }: { email: string; hasPassword: boolean }) {
   const [prompts, setPrompts] = useState<Prompt[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -256,7 +256,7 @@ export default function App({ email }: { email: string }) {
           setDialog(null);
           say("Đã lưu danh mục.");
         }} />}
-      {dialog === "account" && <Account email={email} onClose={() => setDialog(null)} say={say} />}
+      {dialog === "account" && <Account email={email} hasPassword={hasPassword} onClose={() => setDialog(null)} say={say} />}
       <div className={`toast ${toast ? "on" : ""} ${toast?.bad ? "bad" : ""}`} role="status">{toast?.text}</div>
     </div>
   );
@@ -286,7 +286,7 @@ function NameDialog({ title, value, onSave, onClose }: { title: string; value: s
   );
 }
 
-function Account({ email, onClose, say }: { email: string; onClose: () => void; say: (t: string) => void }) {
+function Account({ email, hasPassword, onClose, say }: { email: string; hasPassword: boolean; onClose: () => void; say: (t: string) => void }) {
   const [error, setError] = useState("");
   return (
     <Modal title="Tài khoản" onClose={onClose}>
@@ -297,16 +297,18 @@ function Account({ email, onClose, say }: { email: string; onClose: () => void; 
         try {
           await api("auth/password", "POST", { current: f.get("current"), next: f.get("next") });
           onClose();
-          say("Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.");
+          if (!hasPassword) location.reload();
+          else say("Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.");
         } catch (err) { setError((err as Error).message); }
       }}>
         <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-        <label>Mật khẩu hiện tại<input name="current" type="password" autoComplete="current-password" required /></label>
+        {hasPassword ? <label>Mật khẩu hiện tại<input name="current" type="password" autoComplete="current-password" required /></label>
+          : <p>Bạn đang đăng nhập bằng Google. Có thể đặt thêm mật khẩu để đăng nhập bằng email.</p>}
         <label>Mật khẩu mới<input name="next" type="password" autoComplete="new-password" minLength={8} required /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button type="button" onClick={async () => { try { await api("auth/logout", "POST"); location.href = "/dang-nhap"; } catch (err) { setError((err as Error).message); } }}>Đăng xuất</button>
-          <button className="primary">Đổi mật khẩu</button>
+          <button className="primary">{hasPassword ? "Đổi mật khẩu" : "Đặt mật khẩu"}</button>
         </div>
       </form>
     </Modal>

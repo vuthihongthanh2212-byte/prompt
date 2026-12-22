@@ -1,7 +1,9 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import type { PoolClient } from "pg";
 import { query } from "./db";
 import { HttpError } from "./http";
+import { COLOR_COUNT, DEFAULT_CATEGORIES } from "./types";
 
 const COOKIE = "kho_prompt_session";
 const DAYS = 30;
@@ -18,9 +20,24 @@ export async function hashPassword(password: string) {
 // Băm giả để thời gian trả lời giống nhau dù email có tồn tại hay không.
 const DUMMY = `${Buffer.alloc(16).toString("base64")}:${Buffer.alloc(64).toString("base64")}`;
 
-export async function verifyPassword(password: string, stored: string | undefined) {
+export async function verifyPassword(password: string, stored: string | null | undefined) {
   const [salt, key] = (stored ?? DUMMY).split(":").map((s) => Buffer.from(s, "base64"));
   return timingSafeEqual(await derive(password, salt), key) && !!stored;
+}
+
+export function emailAllowed(email: string) {
+  const allowed = (process.env.ALLOWED_EMAILS ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+  return !allowed.length || allowed.includes(email);
+}
+
+/** Tạo tài khoản kèm danh mục mặc định. Trả về null nếu email đã có người dùng. */
+export async function createUser(c: PoolClient, email: string, hash: string | null, googleSub: string | null) {
+  const { rows } = await c.query(
+    "insert into users (email, password_hash, google_sub) values ($1, $2, $3) on conflict do nothing returning id", [email, hash, googleSub]);
+  if (!rows[0]) return null;
+  for (const [i, name] of DEFAULT_CATEGORIES.entries())
+    await c.query("insert into categories (user_id, name, color) values ($1, $2, $3)", [rows[0].id, name, i % COLOR_COUNT]);
+  return rows[0].id as string;
 }
 
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -41,13 +58,13 @@ export async function endSession() {
   jar.delete(COOKIE);
 }
 
-export type User = { id: string; email: string };
+export type User = { id: string; email: string; hasPassword: boolean };
 
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [u] = await query<User>(
-    "select u.id, u.email from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()",
+    `select u.id, u.email, u.password_hash is not null as "hasPassword" from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()`,
     [sha(token)],
   );
   return u ?? null;

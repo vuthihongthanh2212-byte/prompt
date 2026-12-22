@@ -2,9 +2,9 @@
 import { useState } from "react";
 import { api } from "./api";
 
-export default function Login() {
+export default function Login({ google, initialError }: { google: boolean; initialError: string }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
   const [topic, setTopic] = useState("");
   const isNew = mode === "register";
@@ -35,6 +35,10 @@ export default function Login() {
       </section>
       <form className="login-form" onSubmit={submit}>
         <h2>{isNew ? "Tạo tài khoản" : "Đăng nhập"}</h2>
+        {google && <>
+          <a className="button" href="/api/auth/google">Tiếp tục với Google</a>
+          <p className="or">hoặc dùng email và mật khẩu</p>
+        </>}
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Mật khẩu
           <input key={mode} name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} minLength={isNew ? 8 : 1} required />

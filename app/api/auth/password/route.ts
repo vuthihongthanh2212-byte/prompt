@@ -9,8 +9,9 @@ export const POST = route(async (req) => {
   const next = v.password(b.next);
   const key = `pw:${user.id}`;
   await assertNotLimited(key, 10, 15);
-  const [u] = await query<{ password_hash: string }>("select password_hash from users where id = $1", [user.id]);
-  if (!(await verifyPassword(typeof b.current === "string" ? b.current.slice(0, 200) : "", u?.password_hash))) {
+  const [u] = await query<{ password_hash: string | null }>("select password_hash from users where id = $1", [user.id]);
+  // Tài khoản tạo bằng Google chưa có mật khẩu: cho đặt mới mà không hỏi mật khẩu cũ.
+  if (u?.password_hash !== null && !(await verifyPassword(typeof b.current === "string" ? b.current.slice(0, 200) : "", u?.password_hash))) {
     await recordAttempt(key);
     throw new HttpError(400, "Mật khẩu hiện tại không đúng.");
   }

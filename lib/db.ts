@@ -19,6 +19,8 @@ create table if not exists users (
   password_hash text not null,
   created_at timestamptz not null default now()
 );
+alter table users alter column password_hash drop not null;
+alter table users add column if not exists google_sub text unique;
 create table if not exists sessions (
   token_hash text primary key,
   user_id uuid not null references users on delete cascade,

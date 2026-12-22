@@ -12,7 +12,7 @@ export const POST = route(async (req) => {
   const byIp = `login:${ip}`;
   await assertNotLimited(byAccount, 10, 15);
   await assertNotLimited(byIp, 60, 15);
-  const [u] = await query<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [email]);
+  const [u] = await query<{ id: string; password_hash: string | null }>("select id, password_hash from users where email = $1", [email]);
   if (!(await verifyPassword(password, u?.password_hash))) {
     await recordAttempt(byAccount);
     await recordAttempt(byIp);

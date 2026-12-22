@@ -10,5 +10,5 @@ export default async function Page() {
   if (!databaseUrl()) return <Setup />;
   const user = await currentUser();
   if (!user) redirect("/dang-nhap");
-  return <App email={user.email} />;
+  return <App email={user.email} hasPassword={user.hasPassword} />;
 }
